@@ -191,7 +191,7 @@
       @media(max-width:420px){body{padding:12px 8px 24px}.toolbar{justify-content:stretch}.toolbar label{width:100%;text-align:center}.toolbar select,.toolbar button{flex:1}.receipt{padding:6mm 5mm}}
     </style></head><body class="paper-80">
       <div class="toolbar"><label for="paper">Ukuran struk / PDF</label><select id="paper" onchange="setReceiptPaper(this.value)"><option value="80" selected>PDF struk 80 mm</option><option value="58">PDF struk 58 mm</option><option value="a4">A4 (ukuran besar)</option></select><button type="button" onclick="printReceipt()">Cetak / Simpan PDF</button></div>
-      <p class="hint">Untuk PDF ringkas, gunakan ukuran 80 mm atau 58 mm. Jika printer/layanan PDF Android tidak mendukung ukuran khusus, pilih A4 (ukuran besar).</p>
+      <p class="hint">Ukuran 58 mm / 80 mm membuat PDF selebar kertas struk. Pilih A4 bila ingin mencetak pada kertas biasa. Android mungkin menampilkan pilihan kertas ISO saat mencetak PDF struk.</p>
       <main class="receipt"><header class="brand"><h1>${esc(db.storeName)}</h1><p>STRUK PEMBELIAN</p></header>
       <div class="meta"><div><strong>No. Transaksi:</strong> ${esc(tx.invoice)}</div><div>${dateText(tx.createdAt)} • ${timeText(tx.createdAt)}</div></div>
       <div class="rule"></div>${lines}<div class="rule"></div>
@@ -214,33 +214,120 @@
       function pdfEscape(value){return pdfSafe(value).replace(/\\\\/g,'\\\\\\\\').replace(/\\(/g,'\\\\(').replace(/\\)/g,'\\\\)');}
       function makeReceiptPdf(){
         const mode=document.getElementById('paper').value;
-        const widthMm=mode==='58'?58:80, width=widthMm*72/25.4, margin=13;
-        const usable=width-margin*2, font=8.5, leading=12;
-        const wrap=(value,max)=>{const words=pdfSafe(value).split(' '),out=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(test.length>max&&line){out.push(line);line=word}else line=test}if(line)out.push(line);return out};
-        const maxChars=Math.floor(usable/(font*.52));
+        const smallWidthMm=mode==='58'?58:80;
+        const pageWidthMm=mode==='a4'?210:smallWidthMm;
+        const receiptWidthMm=mode==='a4'?180:smallWidthMm;
+        const width=pageWidthMm*72/25.4;
+        const receiptWidth=receiptWidthMm*72/25.4;
+        const fontScale=mode==='a4'?1.75:1;
+        const sidePad=mode==='a4'?28:(mode==='58'?7:9);
+        const margin=(width-receiptWidth)/2+sidePad;
+        const usable=receiptWidth-sidePad*2;
+        const baseFont=(mode==='58'?7.4:8.2)*fontScale;
+        const titleFont=(mode==='58'?10.5:12)*fontScale;
+        const rowGap=mode==='a4'?7:4;
+        const maxChars=Math.max(12,Math.floor(usable/(baseFont*.52)));
         const rows=[];
-        const add=(text,size=font,bold=false,align='left')=>rows.push({text,size,bold,align});
-        add(receiptData.storeName,12,true,'center');add('STRUK PEMBELIAN',7,false,'center');rows.push({rule:true});
-        add('No. Transaksi: '+receiptData.invoice,7);add(receiptData.dateText+' - '+receiptData.timeText,7);rows.push({rule:true});
-        receiptData.items.forEach(item=>{wrap(item.name+' x '+item.qty,maxChars-12).forEach((line,i)=>add(line,8,true));add(item.subtotal,8,false,'right');add(item.price+' / item',7)});
-        rows.push({rule:true});add('TOTAL                         '+receiptData.totalText,10,true);
-        add('Metode pembayaran: '+receiptData.method,8);
-        if(receiptData.method==='Tunai'){add('Uang diterima: '+receiptData.receivedText,8);add('Kembalian: '+receiptData.changeText,8)}
-        rows.push({rule:true});wrap(receiptData.receiptNote||'Terima kasih sudah berkunjung!',maxChars).forEach(x=>add(x,8,true,'center'));add('Semoga harimu menyenangkan',7,false,'center');add('Kedai Pesona Muda',7,false,'center');
-        const height=Math.max(150,margin+rows.reduce((n,r)=>n+(r.rule?9:(r.size+5)),0)+margin);
-        let y=height-margin, content='';
-        for(const r of rows){if(r.rule){y-=4;content+='0.65 w 1 0 0 RG '+margin+' '+y+' m '+(width-margin)+' '+y+' l S\\n';y-=5;continue}const size=r.size||font;const txt=pdfEscape(r.text);let x=margin;if(r.align==='center')x=Math.max(margin,(width-txt.length*size*.5)/2);else if(r.align==='right')x=width-margin-txt.length*size*.5;content+='BT /'+(r.bold?'F2':'F1')+' '+size+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+txt+') Tj ET\\n';y-=size+5;}
-        const stream=content, objects=[];
+        const add=(text,size=baseFont,bold=false,align='left')=>rows.push({text:String(text??''),size,bold,align});
+        const addRule=()=>rows.push({rule:true});
+        const wrap=(value,size=baseFont)=>{
+          const max=Math.max(10,Math.floor(usable/(size*.52)));
+          const words=pdfSafe(value).split(' '),out=[];
+          let line='';
+          for(const word of words){
+            const test=line?line+' '+word:word;
+            if(test.length>max&&line){out.push(line);line=word;}else line=test;
+          }
+          if(line)out.push(line);
+          return out;
+        };
+        const addWrapped=(value,size=baseFont,bold=false,align='left')=>wrap(value,size).forEach(line=>add(line,size,bold,align));
+        const addPair=(left,right,size=baseFont,bold=false)=>{
+          const a=pdfSafe(left),b=pdfSafe(right);
+          const combined=(a.length+b.length)*size*.50+10;
+          if(combined<=usable){rows.push({pair:true,left:a,right:b,size,bold});}
+          else {addWrapped(a,size,bold);add(b,size,bold,'right');}
+        };
+        addWrapped(receiptData.storeName,titleFont,true,'center');
+        add('STRUK PEMBELIAN',baseFont*.9,false,'center');
+        addRule();
+        addWrapped('No. Transaksi: '+receiptData.invoice,baseFont*.9,false);
+        add(receiptData.dateText+' - '+receiptData.timeText,baseFont*.9);
+        addRule();
+        receiptData.items.forEach(item=>{
+          addPair(item.name+' x '+item.qty,item.subtotal,baseFont*1.02,true);
+          add(item.price+' / item',baseFont*.88,false);
+          add(' ',baseFont*.35);
+        });
+        addRule();
+        addPair('TOTAL',receiptData.totalText,baseFont*1.32,true);
+        addPair('Metode pembayaran',receiptData.method,baseFont,false);
+        if(receiptData.method==='Tunai'){
+          addPair('Uang diterima',receiptData.receivedText,baseFont,false);
+          addPair('Kembalian',receiptData.changeText,baseFont,false);
+        }
+        addRule();
+        addWrapped(receiptData.receiptNote||'Terima kasih sudah berkunjung!',baseFont*1.02,true,'center');
+        add('Semoga harimu menyenangkan',baseFont*.92,false,'center');
+        add('Kedai Pesona Muda',baseFont*.82,false,'center');
+
+        const topPad=mode==='a4'?68:15;
+        const bottomPad=mode==='a4'?42:15;
+        const contentHeight=rows.reduce((sum,row)=>sum+(row.rule?19:(row.pair?row.size+rowGap:(row.size+rowGap))),0);
+        const height=mode==='a4'?297*72/25.4:Math.max(145,topPad+contentHeight+bottomPad);
+        let y=height-topPad;
+        let content='';
+        const textOp=(text,size,bold,x,yy)=>{
+          const safe=pdfEscape(text);
+          content+='BT /'+(bold?'F2':'F1')+' '+size.toFixed(2)+' Tf '+x.toFixed(2)+' '+yy.toFixed(2)+' Td ('+safe+') Tj ET\\n';
+        };
+        for(const row of rows){
+          if(row.rule){
+            y-=5;
+            content+='0.72 G 0.55 w '+margin.toFixed(2)+' '+y.toFixed(2)+' m '+(width-margin).toFixed(2)+' '+y.toFixed(2)+' l S\\n';
+            y-=14;
+            continue;
+          }
+          if(row.text===' '){y-=row.size+rowGap;continue;}
+          if(row.pair){
+            textOp(row.left,row.size,row.bold,margin,y);
+            const rightX=Math.max(margin+row.left.length*row.size*.50+5,width-margin-row.right.length*row.size*.50);
+            textOp(row.right,row.size,row.bold,rightX,y);
+          }else{
+            const estimate=row.text.length*row.size*.50;
+            let x=margin;
+            if(row.align==='center')x=Math.max(margin,(width-row.text.length*row.size*.50)/2);
+            else if(row.align==='right')x=width-margin-estimate;
+            textOp(row.text,row.size,row.bold,x,y);
+          }
+          y-=row.size+rowGap;
+        }
+        const stream=content;
+        const objects=[];
         objects.push('<< /Type /Catalog /Pages 2 0 R >>');
         objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
         objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+width.toFixed(2)+' '+height.toFixed(2)+'] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>');
         objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
         objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
         objects.push('<< /Length '+stream.length+' >>\\nstream\\n'+stream+'endstream');
-        let pdf='%PDF-1.4\\n', offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\\n'+o+'\\nendobj\\n'});const xref=pdf.length;pdf+='xref\\n0 '+(objects.length+1)+'\\n0000000000 65535 f \\n';for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \\n';pdf+='trailer\\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
-        const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob);const opened=window.open(url,'_blank');if(!opened){const a=document.createElement('a');a.href=url;a.download='Struk-'+receiptData.invoice+'-'+widthMm+'mm.pdf';document.body.appendChild(a);a.click();a.remove();}setTimeout(()=>URL.revokeObjectURL(url),60000);
+        let pdf='%PDF-1.4\\n',offsets=[0];
+        objects.forEach((obj,index)=>{offsets.push(pdf.length);pdf+=(index+1)+' 0 obj\\n'+obj+'\\nendobj\\n';});
+        const xref=pdf.length;
+        pdf+='xref\\n0 '+(objects.length+1)+'\\n0000000000 65535 f \\n';
+        for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \\n';
+        pdf+='trailer\\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
+        const blob=new Blob([pdf],{type:'application/pdf'});
+        const url=URL.createObjectURL(blob);
+        const sizeLabel=mode==='a4'?'A4':smallWidthMm+'mm';
+        const opened=window.open(url,'_blank');
+        if(!opened){
+          const a=document.createElement('a');
+          a.href=url;a.download='Struk-'+receiptData.invoice+'-'+sizeLabel+'.pdf';
+          document.body.appendChild(a);a.click();a.remove();
+        }
+        setTimeout(()=>URL.revokeObjectURL(url),300000);
       }
-      function printReceipt(){const mode=document.getElementById('paper').value;setReceiptPaper(mode);if(mode==='a4'){window.print();return;}makeReceiptPdf();}
+      function printReceipt(){const mode=document.getElementById('paper').value;setReceiptPaper(mode);makeReceiptPdf();}
       <\/script><style id="dynamicPage">@page{size:80mm 150mm;margin:0}</style>
     </body></html>`);
     win.document.close();
