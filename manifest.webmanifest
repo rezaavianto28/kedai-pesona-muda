@@ -1,15 +1,25 @@
 {
   "name": "Kasir Kedai Pesona Muda",
-  "short_name": "Kasir Pesona",
-  "description": "Kasir sederhana untuk Kedai Pesona Muda",
+  "short_name": "Pesona Muda",
+  "description": "Aplikasi kasir Kedai Pesona Muda",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f5ef",
-  "theme_color": "#493126",
+  "background_color": "#f3f6f1",
+  "theme_color": "#063b1d",
   "orientation": "any",
   "icons": [
-    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
-    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+    {
+      "src": "icon-pesona-192-v481.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-pesona-512-v481.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
