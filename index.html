@@ -199,7 +199,40 @@
       <div class="summary-row"><span>Metode pembayaran</span><strong>${esc(tx.method)}</strong></div>
       ${tx.method==='Tunai'?`<div class="summary-row"><span>Uang diterima</span><strong>${money(tx.received)}</strong></div><div class="summary-row"><span>Kembalian</span><strong>${money(tx.change)}</strong></div>`:''}
       <div class="rule"></div><div class="thanks"><strong>${esc(db.receiptNote||'Terima kasih sudah berkunjung!')}</strong>Semoga harimu menyenangkan ☕</div><div class="foot">Kedai Pesona Muda • Sampai jumpa kembali</div></main>
-      <script>function setReceiptPaper(mode){document.body.className='paper-'+mode;}function printReceipt(){const mode=document.getElementById('paper').value;document.body.className='paper-'+mode;const pageStyle=document.getElementById('dynamicPage');if(mode==='a4'){pageStyle.textContent='@page{size:A4;margin:12mm}';}else{const receipt=document.querySelector('.receipt');const heightMm=Math.max(75,Math.ceil(receipt.getBoundingClientRect().height*25.4/96+3));const widthMm=mode==='58'?58:80;pageStyle.textContent='@page{size:'+widthMm+'mm '+heightMm+'mm;margin:0}';}requestAnimationFrame(()=>window.print());}<\/script><style id="dynamicPage">@page{size:80mm 150mm;margin:0}</style>
+      <script>
+      function setReceiptPaper(mode){document.body.className='paper-'+mode;}
+      function pdfSafe(value){return String(value??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^\\x20-\\x7E]/g,' ').replace(/\\s+/g,' ').trim();}
+      function pdfEscape(value){return pdfSafe(value).replace(/\\\\/g,'\\\\\\\\').replace(/\\(/g,'\\\\(').replace(/\\)/g,'\\\\)');}
+      function makeReceiptPdf(){
+        const mode=document.getElementById('paper').value;
+        const widthMm=mode==='58'?58:80, width=widthMm*72/25.4, margin=13;
+        const usable=width-margin*2, font=8.5, leading=12;
+        const wrap=(value,max)=>{const words=pdfSafe(value).split(' '),out=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(test.length>max&&line){out.push(line);line=word}else line=test}if(line)out.push(line);return out};
+        const maxChars=Math.floor(usable/(font*.52));
+        const rows=[];
+        const add=(text,size=font,bold=false,align='left')=>rows.push({text,size,bold,align});
+        add(db.storeName,12,true,'center');add('STRUK PEMBELIAN',7,false,'center');rows.push({rule:true});
+        add('No. Transaksi: '+tx.invoice,7);add(dateText(tx.createdAt)+' - '+timeText(tx.createdAt),7);rows.push({rule:true});
+        tx.items.forEach(item=>{wrap(item.name+' x '+item.qty,maxChars-12).forEach((line,i)=>add(line,8,true));add(money(item.subtotal),8,false,'right');add(money(item.price)+' / item',7)});
+        rows.push({rule:true});add('TOTAL                         '+money(tx.total),10,true);
+        add('Metode pembayaran: '+tx.method,8);
+        if(tx.method==='Tunai'){add('Uang diterima: '+money(tx.received),8);add('Kembalian: '+money(tx.change),8)}
+        rows.push({rule:true});wrap(db.receiptNote||'Terima kasih sudah berkunjung!',maxChars).forEach(x=>add(x,8,true,'center'));add('Semoga harimu menyenangkan',7,false,'center');add('Kedai Pesona Muda',7,false,'center');
+        const height=Math.max(150,margin+rows.reduce((n,r)=>n+(r.rule?9:(r.size+5)),0)+margin);
+        let y=height-margin, content='';
+        for(const r of rows){if(r.rule){y-=4;content+='0.65 w 1 0 0 RG '+margin+' '+y+' m '+(width-margin)+' '+y+' l S\n';y-=5;continue}const size=r.size||font;const txt=pdfEscape(r.text);let x=margin;if(r.align==='center')x=Math.max(margin,(width-txt.length*size*.5)/2);else if(r.align==='right')x=width-margin-txt.length*size*.5;content+='BT /'+(r.bold?'F2':'F1')+' '+size+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+txt+') Tj ET\n';y-=size+5;}
+        const stream=content, objects=[];
+        objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+        objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+        objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+width.toFixed(2)+' '+height.toFixed(2)+'] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>');
+        objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+        objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+        objects.push('<< /Length '+stream.length+' >>\\nstream\\n'+stream+'endstream');
+        let pdf='%PDF-1.4\\n', offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\\n'+o+'\\nendobj\\n'});const xref=pdf.length;pdf+='xref\\n0 '+(objects.length+1)+'\\n0000000000 65535 f \\n';for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \\n';pdf+='trailer\\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
+        const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Struk-'+tx.invoice+'-'+widthMm+'mm.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      }
+      function printReceipt(){const mode=document.getElementById('paper').value;if(mode==='a4'){document.body.className='paper-a4';window.print();return;}makeReceiptPdf();}
+      <\\/script><style id="dynamicPage">@page{size:80mm 150mm;margin:0}</style>
     </body></html>`);
     win.document.close();
   }
