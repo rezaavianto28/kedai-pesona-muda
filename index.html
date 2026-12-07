@@ -77,13 +77,17 @@
     .inventory-stat span{display:block;color:var(--muted);font-size:11px;font-weight:700}
     .inventory-stat strong{display:block;margin-top:6px;font-size:21px}
     .inventory-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:12px 0}
-    .inventory-table{width:100%;border-collapse:collapse;font-size:12px}
-    .inventory-table th,.inventory-table td{padding:12px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-    .inventory-table th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
-    .inventory-table tr:last-child td{border-bottom:0}
-    .stock-status{display:inline-flex;padding:5px 8px;border-radius:99px;background:#e8f2e8;color:#1d6638;font-size:10px;font-weight:800;white-space:nowrap}
+    .stock-status{display:inline-flex;padding:5px 9px;border-radius:99px;background:#e8f2e8;color:#1d6638;font-size:10px;font-weight:800;white-space:nowrap}
     .stock-status.low{background:#fff4dc;color:#906215}.stock-status.out{background:#fff0ee;color:#a33b32}
-    .stock-card{padding:0 14px;overflow:auto}
+    .stock-card{padding:12px;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+    .ingredient-card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;min-width:0}
+    .ingredient-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .ingredient-card-name{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+    .ingredient-card-stock{font-size:25px;font-weight:850;letter-spacing:-.6px;color:var(--green);margin:12px 0 2px;line-height:1.15}
+    .ingredient-card-unit{font-size:11px;color:var(--muted)}
+    .ingredient-card-min{font-size:11px;color:var(--muted);margin-top:12px}
+    .ingredient-card-actions{display:flex;gap:7px;margin-top:13px}
+    .ingredient-card-actions .small-btn{flex:1;padding:9px 8px;font-size:11px}
     .stock-empty{padding:24px 12px;text-align:center;color:var(--muted);font-size:12px}
     .movement-row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px}
     .movement-row:last-child{border:0}.movement-title{font-weight:750}.movement-meta{color:var(--muted);margin-top:3px}.movement-qty{font-weight:850;white-space:nowrap}.movement-qty.plus{color:#1b753c}.movement-qty.minus{color:#a33b32}
@@ -94,7 +98,7 @@
     .nav-inner{grid-template-columns:repeat(5,1fr)}
     .stock-banner{margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid #f0dfb7;background:#fff8e8;color:#795b20;font-size:11px;line-height:1.5}
     .stock-banner strong{display:block;margin-bottom:3px}
-    @media(max-width:520px){.inventory-summary{gap:7px}.inventory-stat{padding:11px}.inventory-stat strong{font-size:18px}.inventory-table{min-width:580px}.recipe-line{grid-template-columns:minmax(0,1fr) 82px 34px}.nav-btn{font-size:9px}}
+    @media(max-width:520px){.inventory-summary{gap:7px}.inventory-stat{padding:11px}.inventory-stat strong{font-size:18px}.stock-card{grid-template-columns:1fr}.recipe-line{grid-template-columns:minmax(0,1fr) 82px 34px}.nav-btn{font-size:9px}}
 
   </style>
 </head>
@@ -278,7 +282,7 @@
   function renderStock(){
     const ingredients=db.ingredients||[],low=ingredients.filter(i=>ingredientStatus(i)==='low').length,out=ingredients.filter(i=>ingredientStatus(i)==='out').length;
     $('ingredientCount').textContent=ingredients.length;$('lowStockCount').textContent=low;$('outStockCount').textContent=out;
-    $('ingredientList').innerHTML=ingredients.length?`<table class="inventory-table"><thead><tr><th>Bahan</th><th>Stok tersedia</th><th>Batas minimum</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${ingredients.map(i=>{const st=ingredientStatus(i);return `<tr><td><b>${esc(i.name)}</b><div class="movement-meta">Satuan: ${esc(i.unit)}</div></td><td><b>${formatQty(i.stock)} ${esc(i.unit)}</b></td><td>${formatQty(i.minStock)} ${esc(i.unit)}</td><td><span class="stock-status ${st==='ok'?'':st}">${st==='out'?'Habis':st==='low'?'Menipis':'Aman'}</span></td><td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="small-btn" data-stock-add="${i.id}">Tambah stok</button><button class="small-btn" data-ingredient-edit="${i.id}">Edit</button></div></td></tr>`}).join('')}</tbody></table>`:'<div class="stock-empty">Belum ada bahan baku. Tekan “Tambah bahan” untuk memasukkan bahan pertama.</div>';
+    $('ingredientList').innerHTML=ingredients.length?ingredients.map(i=>{const st=ingredientStatus(i);return `<article class="ingredient-card"><div class="ingredient-card-head"><div class="ingredient-card-name">${esc(i.name)}</div><span class="stock-status ${st==='ok'?'':st}">${st==='out'?'Habis':st==='low'?'Menipis':'Aman'}</span></div><div class="ingredient-card-stock">${formatQty(i.stock)} <span class="ingredient-card-unit">${esc(i.unit)}</span></div><div class="ingredient-card-min">Batas minimum: <b>${formatQty(i.minStock)} ${esc(i.unit)}</b></div><div class="ingredient-card-actions"><button class="small-btn" data-stock-add="${i.id}">＋ Tambah stok</button><button class="small-btn" data-ingredient-edit="${i.id}">Edit</button></div></article>`}).join(''):'<div class="stock-empty">Belum ada bahan baku. Tekan “Tambah bahan” untuk memasukkan bahan pertama.</div>';
     const moves=[...(db.stockMovements||[])].slice(-30).reverse();
     $('stockMovements').innerHTML=moves.length?moves.map(m=>{const plus=Number(m.change)>=0;return `<div class="movement-row"><div><div class="movement-title">${esc(m.materialName||'Bahan')}</div><div class="movement-meta">${esc(m.label||m.type||'Pergerakan stok')} • ${dateText(m.createdAt)} ${timeText(m.createdAt)}${m.note?' • '+esc(m.note):''}</div></div><div class="movement-qty ${plus?'plus':'minus'}">${plus?'+':'−'}${formatQty(Math.abs(Number(m.change)||0))} ${esc(m.unit||'')}</div></div>`}).join(''):'<div class="stock-empty">Belum ada pergerakan stok.</div>';
     const missing=db.products.filter(p=>p.active&&(!Array.isArray(p.recipe)||!p.recipe.length));
