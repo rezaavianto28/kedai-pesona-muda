@@ -204,7 +204,11 @@
       function setReceiptPaper(mode){
         document.body.className='paper-'+mode;
         const receipt=document.querySelector('.receipt');
-        if(receipt){receipt.style.width=mode==='80'?'80mm':mode==='58'?'58mm':'180mm';}
+        if(receipt){
+          receipt.style.width=mode==='80'?'80mm':mode==='58'?'58mm':'180mm';
+          receipt.style.maxWidth=mode==='a4'?'100%':'none';
+        }
+        document.documentElement.dataset.paper=mode;
       }
       function pdfSafe(value){return String(value??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^\\x20-\\x7E]/g,' ').replace(/\\s+/g,' ').trim();}
       function pdfEscape(value){return pdfSafe(value).replace(/\\\\/g,'\\\\\\\\').replace(/\\(/g,'\\\\(').replace(/\\)/g,'\\\\)');}
@@ -218,7 +222,7 @@
         const add=(text,size=font,bold=false,align='left')=>rows.push({text,size,bold,align});
         add(receiptData.storeName,12,true,'center');add('STRUK PEMBELIAN',7,false,'center');rows.push({rule:true});
         add('No. Transaksi: '+receiptData.invoice,7);add(receiptData.dateText+' - '+receiptData.timeText,7);rows.push({rule:true});
-        receiptData.items.forEach(item=>{wrap(item.name+' x '+item.qty,maxChars-12).forEach((line,i)=>add(line,8,true));add(money(item.subtotal),8,false,'right');add(money(item.price)+' / item',7)});
+        receiptData.items.forEach(item=>{wrap(item.name+' x '+item.qty,maxChars-12).forEach((line,i)=>add(line,8,true));add(item.subtotal,8,false,'right');add(item.price+' / item',7)});
         rows.push({rule:true});add('TOTAL                         '+receiptData.totalText,10,true);
         add('Metode pembayaran: '+receiptData.method,8);
         if(receiptData.method==='Tunai'){add('Uang diterima: '+receiptData.receivedText,8);add('Kembalian: '+receiptData.changeText,8)}
