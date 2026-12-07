@@ -229,7 +229,7 @@
         rows.push({rule:true});wrap(receiptData.receiptNote||'Terima kasih sudah berkunjung!',maxChars).forEach(x=>add(x,8,true,'center'));add('Semoga harimu menyenangkan',7,false,'center');add('Kedai Pesona Muda',7,false,'center');
         const height=Math.max(150,margin+rows.reduce((n,r)=>n+(r.rule?9:(r.size+5)),0)+margin);
         let y=height-margin, content='';
-        for(const r of rows){if(r.rule){y-=4;content+='0.65 w 1 0 0 RG '+margin+' '+y+' m '+(width-margin)+' '+y+' l S\n';y-=5;continue}const size=r.size||font;const txt=pdfEscape(r.text);let x=margin;if(r.align==='center')x=Math.max(margin,(width-txt.length*size*.5)/2);else if(r.align==='right')x=width-margin-txt.length*size*.5;content+='BT /'+(r.bold?'F2':'F1')+' '+size+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+txt+') Tj ET\n';y-=size+5;}
+        for(const r of rows){if(r.rule){y-=4;content+='0.65 w 1 0 0 RG '+margin+' '+y+' m '+(width-margin)+' '+y+' l S\\n';y-=5;continue}const size=r.size||font;const txt=pdfEscape(r.text);let x=margin;if(r.align==='center')x=Math.max(margin,(width-txt.length*size*.5)/2);else if(r.align==='right')x=width-margin-txt.length*size*.5;content+='BT /'+(r.bold?'F2':'F1')+' '+size+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+txt+') Tj ET\\n';y-=size+5;}
         const stream=content, objects=[];
         objects.push('<< /Type /Catalog /Pages 2 0 R >>');
         objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
@@ -241,7 +241,7 @@
         const blob=new Blob([pdf],{type:'application/pdf'}),url=URL.createObjectURL(blob);const opened=window.open(url,'_blank');if(!opened){const a=document.createElement('a');a.href=url;a.download='Struk-'+receiptData.invoice+'-'+widthMm+'mm.pdf';document.body.appendChild(a);a.click();a.remove();}setTimeout(()=>URL.revokeObjectURL(url),60000);
       }
       function printReceipt(){const mode=document.getElementById('paper').value;setReceiptPaper(mode);if(mode==='a4'){window.print();return;}makeReceiptPdf();}
-      <\\/script><style id="dynamicPage">@page{size:80mm 150mm;margin:0}</style>
+      <\/script><style id="dynamicPage">@page{size:80mm 150mm;margin:0}</style>
     </body></html>`);
     win.document.close();
   }
