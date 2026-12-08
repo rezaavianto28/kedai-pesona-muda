@@ -95,6 +95,14 @@
     .recipe-line select,.recipe-line input{min-width:0;width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:white;color:var(--ink);font:inherit;font-size:12px}
     .recipe-line button{height:36px;border:0;border-radius:9px;background:#fff0ee;color:#a33b32;font-weight:900}
     .recipe-hint{font-size:11px;line-height:1.5;color:var(--muted);margin:8px 0 12px}
+    .cash-panel{padding:16px;margin-bottom:14px}
+    .cash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+    .cash-metric{background:#f5f6f0;border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0}
+    .cash-metric span{display:block;font-size:10px;color:var(--muted)}.cash-metric strong{display:block;font-size:15px;margin-top:5px;overflow-wrap:anywhere}
+    .cash-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .cash-gate{max-width:520px;margin:18px auto;padding:20px}
+    .cash-gate h3{margin:0 0 6px;font-size:18px}.cash-gate p{font-size:12px;color:var(--muted);line-height:1.5}
+    @media(max-width:520px){.cash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-metric strong{font-size:13px}}
     .nav-inner{grid-template-columns:repeat(5,1fr)}
     .stock-banner{margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid #f0dfb7;background:#fff8e8;color:#795b20;font-size:11px;line-height:1.5}
     .stock-banner strong{display:block;margin-bottom:3px}
@@ -111,6 +119,9 @@
   <main class="main">
     <section class="page active" id="page-cashier">
       <div class="page-head"><div><p class="eyebrow">Point of sale</p><h2>Kasir</h2><p class="sub">Pilih pesanan, lalu proses pembayaran.</p></div><span class="pill" id="orderDate"></span></div>
+      <div id="cashGate" class="panel cash-gate"></div>
+      <div id="cashOpenSummary" class="panel cash-panel" style="display:none"></div>
+      <div id="cashierWorkArea">
       <div class="notice" id="cashierStockNotice" style="display:none;margin:0 0 14px"></div>
       <div class="stats">
         <div class="stat"><div class="label">Omzet hari ini</div><div class="value" id="todaySales">Rp0</div><div class="hint">Total transaksi</div></div>
@@ -130,6 +141,7 @@
           <button class="btn btn-primary checkout" id="checkoutBtn" disabled><span>Proses pembayaran</span><span id="checkoutTotal">Rp0 →</span></button>
           <button class="btn btn-ghost" style="width:100%;margin-top:7px" id="clearCartBtn">Kosongkan pesanan</button>
         </aside>
+      </div>
       </div>
     </section>
 
@@ -167,6 +179,7 @@
         <div class="panel report-card"><h3>Rata-rata transaksi</h3><strong id="reportAverage">Rp0</strong><p>Nilai rata-rata pembelian</p></div>
       </div>
       <div class="panel form-panel" style="margin-top:14px"><h3 style="font-size:14px;margin:0 0 12px">Penjualan terbaru</h3><div id="recentSales"></div></div>
+      <div class="panel form-panel" style="margin-top:14px"><h3 style="font-size:14px;margin:0 0 12px">Riwayat tutup kas</h3><div id="cashSessionHistory"></div></div>
       <div class="notice">Penting: data tersimpan lokal di browser/perangkat yang digunakan. Gunakan tombol <b>Backup data</b> secara berkala agar data bisa disimpan sebagai file JSON.</div>
     </section>
   </main>
@@ -179,6 +192,18 @@
   </div></nav>
 </div>
 
+<div class="modal-backdrop" id="cashOutModal"><div class="modal">
+  <div class="modal-head"><h3>Catat uang keluar</h3><button class="close" data-close="cashOutModal">×</button></div>
+  <form id="cashOutForm"><div class="field"><label>Jumlah uang keluar (Rp)</label><input id="cashOutAmount" type="number" inputmode="numeric" min="1" required placeholder="Contoh: 25000"></div>
+  <div class="field" style="margin-top:12px"><label>Keperluan</label><input id="cashOutNote" required maxlength="100" placeholder="Contoh: beli es batu"></div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Simpan uang keluar</button><button class="btn btn-ghost" type="button" data-close="cashOutModal">Batal</button></div></form>
+</div></div>
+<div class="modal-backdrop" id="cashCloseModal"><div class="modal">
+  <div class="modal-head"><h3>Tutup kas</h3><button class="close" data-close="cashCloseModal">×</button></div>
+  <div id="cashCloseSummary" class="notice" style="margin:0 0 14px"></div>
+  <form id="cashCloseForm"><div class="field"><label>Uang tunai fisik di laci (Rp)</label><input id="cashCounted" type="number" inputmode="numeric" min="0" required placeholder="Hitung uang di laci"></div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Simpan tutup kas</button><button class="btn btn-ghost" type="button" data-close="cashCloseModal">Batal</button></div></form>
+</div></div>
 <div class="modal-backdrop" id="paymentModal"><div class="modal">
   <div class="modal-head"><h3>Pembayaran</h3><button class="close" data-close="paymentModal">×</button></div>
   <div class="payment-summary"><span>Total yang harus dibayar</span><strong id="paymentTotal">Rp0</strong></div>
@@ -271,7 +296,7 @@
   const fresh=()=>({products:seedProducts,transactions:[],ingredients:[],stockMovements:[],storeName:'Kedai Pesona Muda',receiptNote:'Terima kasih sudah berkunjung!'});
   let db;
   try{db=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){db=fresh()}
-  if(!Array.isArray(db.products))db.products=seedProducts; if(!Array.isArray(db.transactions))db.transactions=[]; if(!Array.isArray(db.ingredients))db.ingredients=[]; if(!Array.isArray(db.stockMovements))db.stockMovements=[]; db.products.forEach(p=>{if(!Array.isArray(p.recipe))p.recipe=[]}); db.storeName ||= 'Kedai Pesona Muda'; db.receiptNote ??= 'Terima kasih sudah berkunjung!';
+  if(!Array.isArray(db.products))db.products=seedProducts; if(!Array.isArray(db.transactions))db.transactions=[]; if(!Array.isArray(db.ingredients))db.ingredients=[]; if(!Array.isArray(db.stockMovements))db.stockMovements=[]; db.products.forEach(p=>{if(!Array.isArray(p.recipe))p.recipe=[]}); db.storeName ||= 'Kedai Pesona Muda'; db.receiptNote ??= 'Terima kasih sudah berkunjung!'; db.cashSession ??= null; if(!Array.isArray(db.cashSessions))db.cashSessions=[]; if(!Array.isArray(db.cashMovements))db.cashMovements=[];
   let cart={}; let category='Semua'; let search=''; let paymentMethod='Tunai'; let toastTimer; let recipeEditLines=[];
   const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
   const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -305,8 +330,12 @@
     $('cashierStockNotice').style.display=missing.length?'block':'none';
     $('cashierStockNotice').innerHTML=`<b>Pengaturan stok belum lengkap.</b> ${missing.length} menu belum memiliki resep bahan, jadi stoknya belum terpotong otomatis. Buka menu Stok untuk mengatur resep.`;
   }
-  function renderReport(){const list=db.transactions,day=list.filter(t=>t.dateKey===todayKey()),sumToday=day.reduce((a,t)=>a+t.total,0),all=list.reduce((a,t)=>a+t.total,0),items=day.reduce((a,t)=>a+t.items.reduce((x,i)=>x+i.qty,0),0);$('reportToday').textContent=money(sumToday);$('reportTodayCount').textContent=day.length+' transaksi';$('reportAll').textContent=money(all);$('reportAllCount').textContent=list.length+' transaksi';$('reportItems').textContent=items;$('reportAverage').textContent=money(list.length?Math.round(all/list.length):0);const recent=[...list].reverse().slice(0,5);$('recentSales').innerHTML=recent.length?recent.map(t=>`<div class="list-item"><div><div class="list-title">${esc(t.invoice)}</div><div class="list-meta">${dateText(t.createdAt)} • ${timeText(t.createdAt)}</div></div><div class="list-amount">${money(t.total)}</div></div>`).join(''):'<div class="empty-state">Belum ada penjualan.</div>'}
-  function renderAll(){updateHeader();renderStats();renderMenu();renderCart();renderHistory();renderAdmin();renderStock();renderReport()}
+  function renderReport(){const list=db.transactions,day=list.filter(t=>t.dateKey===todayKey()),sumToday=day.reduce((a,t)=>a+t.total,0),all=list.reduce((a,t)=>a+t.total,0),items=day.reduce((a,t)=>a+t.items.reduce((x,i)=>x+i.qty,0),0);$('reportToday').textContent=money(sumToday);$('reportTodayCount').textContent=day.length+' transaksi';$('reportAll').textContent=money(all);$('reportAllCount').textContent=list.length+' transaksi';$('reportItems').textContent=items;$('reportAverage').textContent=money(list.length?Math.round(all/list.length):0);const recent=[...list].reverse().slice(0,5);$('recentSales').innerHTML=recent.length?recent.map(t=>`<div class="list-item"><div><div class="list-title">${esc(t.invoice)}</div><div class="list-meta">${dateText(t.createdAt)} • ${timeText(t.createdAt)}</div></div><div class="list-amount">${money(t.total)}</div></div>`).join(''):'<div class="empty-state">Belum ada penjualan.</div>';const shifts=[...(db.cashSessions||[])].slice().reverse().slice(0,20);$('cashSessionHistory').innerHTML=shifts.length?shifts.map(x=>`<div class="list-item"><div><div class="list-title">Tutup kas • ${dateText(x.openedAt)}</div><div class="list-meta">${timeText(x.openedAt)}–${timeText(x.closedAt)} • ${x.transactionCount||0} transaksi</div></div><div><div class="list-amount">${money(x.closingAmount)}</div><div class="list-meta" style="text-align:right;color:${Number(x.difference)===0?'#1b753c':'#a33b32'}">Selisih ${money(x.difference)}</div></div></div>`).join(''):'<div class="empty-state">Belum ada riwayat tutup kas.</div>'}
+  function currentShiftTransactions(){return db.cashSession?db.transactions.filter(t=>t.cashSessionId===db.cashSession.id):[]}
+  function shiftTotals(){const txs=currentShiftTransactions(),cashSales=txs.filter(t=>t.method==='Tunai').reduce((a,t)=>a+Number(t.total||0),0),nonCash=txs.filter(t=>t.method!=='Tunai').reduce((a,t)=>a+Number(t.total||0),0),cashOut=(db.cashMovements||[]).filter(m=>m.cashSessionId===db.cashSession?.id&&m.type==='out').reduce((a,m)=>a+Number(m.amount||0),0);return {txs,cashSales,nonCash,cashOut,expected:Number(db.cashSession?.openingAmount||0)+cashSales-cashOut}}
+  function renderCash(){const active=!!db.cashSession;$('cashGate').style.display=active?'none':'block';$('cashOpenSummary').style.display=active?'block':'none';$('cashierWorkArea').style.display=active?'block':'none';if(!active){$('cashGate').innerHTML=`<div style="font-size:30px;margin-bottom:8px">🔐</div><h3>Kas belum dibuka</h3><p>Masukkan uang tunai awal di laci kasir untuk mulai menerima transaksi hari ini.</p><form id="cashOpenForm"><div class="field"><label>Modal kas awal (Rp)</label><input id="cashOpeningAmount" type="number" inputmode="numeric" min="0" required placeholder="Contoh: 200000"></div><button class="btn btn-primary" style="width:100%;margin-top:13px" type="submit">Buka kas dan mulai jualan</button></form>`;return}const t=shiftTotals(),start=new Date(db.cashSession.openedAt);$('cashOpenSummary').innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>Kas sedang dibuka</b><div class="list-meta">Mulai ${dateText(start)} • ${timeText(start)}</div></div><span class="pill">Aktif</span></div><div class="cash-grid"><div class="cash-metric"><span>Modal awal</span><strong>${money(db.cashSession.openingAmount)}</strong></div><div class="cash-metric"><span>Penjualan tunai</span><strong>${money(t.cashSales)}</strong></div><div class="cash-metric"><span>Non-tunai</span><strong>${money(t.nonCash)}</strong></div><div class="cash-metric"><span>Uang keluar</span><strong>${money(t.cashOut)}</strong></div><div class="cash-metric"><span>Seharusnya di laci</span><strong>${money(t.expected)}</strong></div><div class="cash-metric"><span>Jumlah transaksi</span><strong>${t.txs.length}</strong></div></div><div class="cash-actions"><button class="btn btn-secondary" id="cashOutBtn" type="button">− Uang keluar</button><button class="btn btn-danger" id="cashCloseBtn" type="button">Tutup kas</button></div>`}
+  function openCashClose(){const t=shiftTotals();$('cashCloseSummary').innerHTML=`Modal awal: <b>${money(db.cashSession.openingAmount)}</b><br>Penjualan tunai: <b>${money(t.cashSales)}</b><br>Uang keluar: <b>${money(t.cashOut)}</b><br><hr>Uang seharusnya di laci: <b>${money(t.expected)}</b><br><small>QRIS dan transfer tidak dihitung sebagai uang tunai laci.</small>`;$('cashCounted').value='';showModal('cashCloseModal')}
+  function renderAll(){updateHeader();renderCash();renderStats();renderMenu();renderCart();renderHistory();renderAdmin();renderStock();renderReport()}
   function recipeAvailability(product,qty){
     const recipe=Array.isArray(product?.recipe)?product.recipe:[];if(!recipe.length)return {tracked:false,ok:true};
     for(const line of recipe){const ing=db.ingredients.find(x=>x.id===line.ingredientId);if(!ing)return {tracked:true,ok:false,message:`Bahan resep ${product.name} tidak ditemukan. Periksa resep.`};const needed=Number(line.qty||0)*qty;if(!Number.isFinite(needed)||needed<=0)return {tracked:true,ok:false,message:`Takaran resep ${product.name} belum valid.`};if(Number(ing.stock)<needed)return {tracked:true,ok:false,message:`Stok ${ing.name} tidak cukup. Tersedia ${formatQty(ing.stock)} ${ing.unit}, perlu ${formatQty(needed)} ${ing.unit}.`}}
@@ -317,13 +346,14 @@
     for(const [ingredientId,needed] of Object.entries(required)){const ing=db.ingredients.find(x=>x.id===ingredientId);if(!ing)return {ok:false,message:'Ada bahan resep yang tidak ditemukan. Periksa resep.'};if(!Number.isFinite(needed)||needed<=0)return {ok:false,message:'Takaran resep belum valid.'};if(Number(ing.stock)<needed)return {ok:false,message:`Stok ${ing.name} tidak cukup. Tersedia ${formatQty(ing.stock)} ${ing.unit}, perlu ${formatQty(needed)} ${ing.unit}.`}}
     return {ok:true}
   }
-  function add(id){const next={...cart,[id]:(cart[id]||0)+1};const check=validateCartStock(next);if(!check.ok){toast(check.message||'Stok bahan tidak mencukupi.');return}cart=next;renderMenu();renderCart()}
+  function add(id){if(!db.cashSession){toast('Buka kas terlebih dahulu sebelum transaksi.');return}const next={...cart,[id]:(cart[id]||0)+1};const check=validateCartStock(next);if(!check.ok){toast(check.message||'Stok bahan tidak mencukupi.');return}cart=next;renderMenu();renderCart()}
   function changeQty(id,delta){const next={...cart,[id]:(cart[id]||0)+delta};if(next[id]<=0)delete next[id];const check=validateCartStock(next);if(!check.ok){toast(check.message||'Stok bahan tidak mencukupi.');return}cart=next;renderMenu();renderCart()}
   function showModal(id){$(id).classList.add('show')}
   function hideModal(id){$(id).classList.remove('show')}
-  function openPayment(){if(!count())return;paymentMethod='Tunai';document.querySelectorAll('.method').forEach(b=>b.classList.toggle('active',b.dataset.method===paymentMethod));$('paymentTotal').textContent=money(sum());$('cashField').classList.remove('hidden');$('cashReceived').value='';$('changeText').textContent=money(0);$('changeLabel').textContent='Kembalian';showModal('paymentModal');setTimeout(()=>$('cashReceived').focus(),150)}
+  function openPayment(){if(!db.cashSession){toast('Buka kas terlebih dahulu sebelum transaksi.');return}if(!count())return;paymentMethod='Tunai';document.querySelectorAll('.method').forEach(b=>b.classList.toggle('active',b.dataset.method===paymentMethod));$('paymentTotal').textContent=money(sum());$('cashField').classList.remove('hidden');$('cashReceived').value='';$('changeText').textContent=money(0);$('changeLabel').textContent='Kembalian';showModal('paymentModal');setTimeout(()=>$('cashReceived').focus(),150)}
   function updateChange(){const total=sum(),received=Number($('cashReceived').value||0);$('changeLabel').textContent=received<total?'Kurang bayar':'Kembalian';$('changeText').textContent=money(Math.max(0,received-total));}
   function complete(){
+    if(!db.cashSession){toast('Buka kas terlebih dahulu sebelum transaksi.');hideModal('paymentModal');return}
     const total=sum();let received=paymentMethod==='Tunai'?Number($('cashReceived').value||0):total;
     if(paymentMethod==='Tunai'&&received<total){toast('Uang diterima masih kurang.');return}
     const items=Object.entries(cart).map(([id,qty])=>{const p=db.products.find(x=>x.id===id);return p?{id:p.id,name:p.name,price:p.price,qty,subtotal:p.price*qty}:null}).filter(Boolean);if(!items.length)return;
@@ -331,7 +361,7 @@
     for(const item of items){const product=db.products.find(p=>p.id===item.id);for(const line of (product?.recipe||[])){const key=line.ingredientId;required[key]=(required[key]||0)+Number(line.qty||0)*item.qty}}
     for(const [ingredientId,qty] of Object.entries(required)){const ingredient=db.ingredients.find(i=>i.id===ingredientId);if(!ingredient){toast('Ada bahan resep yang tidak ditemukan. Periksa resep sebelum transaksi.');return}if(Number(ingredient.stock)<qty){toast(`Stok ${ingredient.name} tidak cukup. Sisa ${formatQty(ingredient.stock)} ${ingredient.unit}, perlu ${formatQty(qty)} ${ingredient.unit}.`);return}}
     const now=new Date();
-    const tx={id:'tx_'+now.getTime()+'_'+Math.random().toString(16).slice(2,6),invoice:'KPM-'+now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0')+'-'+String(db.transactions.length+1).padStart(3,'0'),createdAt:now.toISOString(),dateKey:todayKey(),items,total,method:paymentMethod,received,change:Math.max(0,received-total),inventoryUsage:[]};
+    const tx={id:'tx_'+now.getTime()+'_'+Math.random().toString(16).slice(2,6),invoice:'KPM-'+now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0')+'-'+String(db.transactions.length+1).padStart(3,'0'),createdAt:now.toISOString(),dateKey:todayKey(),items,total,method:paymentMethod,received,change:Math.max(0,received-total),cashSessionId:db.cashSession.id,inventoryUsage:[]};
     for(const [ingredientId,qty] of Object.entries(required)){
       const ingredient=db.ingredients.find(i=>i.id===ingredientId);ingredient.stock=Number(ingredient.stock)-qty;
       tx.inventoryUsage.push({ingredientId,name:ingredient.name,unit:ingredient.unit,qty});
@@ -459,12 +489,16 @@
       const summary=`Menu: ${parsed.products.length}\nBahan: ${(parsed.ingredients||[]).length}\nTransaksi: ${parsed.transactions.length}\nNama kedai: ${parsed.storeName}`;
       if(!confirm('Data dalam aplikasi akan diganti dengan data dari file backup.\n\n'+summary+'\n\nSebelum melanjutkan, aplikasi akan mengunduh backup kondisi saat ini. Lanjutkan?'))return;
       downloadBackup(db,'backup-sebelum-restore');
-      const restored={products:parsed.products.map(p=>({...p,recipe:Array.isArray(p.recipe)?p.recipe:[]})),transactions:parsed.transactions,ingredients:Array.isArray(parsed.ingredients)?parsed.ingredients:[],stockMovements:Array.isArray(parsed.stockMovements)?parsed.stockMovements:[],storeName:parsed.storeName,receiptNote:parsed.receiptNote};
+      const restored={products:parsed.products.map(p=>({...p,recipe:Array.isArray(p.recipe)?p.recipe:[]})),transactions:parsed.transactions,ingredients:Array.isArray(parsed.ingredients)?parsed.ingredients:[],stockMovements:Array.isArray(parsed.stockMovements)?parsed.stockMovements:[],cashSession:parsed.cashSession||null,cashSessions:Array.isArray(parsed.cashSessions)?parsed.cashSessions:[],cashMovements:Array.isArray(parsed.cashMovements)?parsed.cashMovements:[],storeName:parsed.storeName,receiptNote:parsed.receiptNote};
       localStorage.setItem(KEY,JSON.stringify(restored));db=restored;cart={};renderAll();toast('Data berhasil dipulihkan.');
     }catch(e){toast('Gagal membaca file backup. Data aplikasi tidak diubah.');}
   }
 
 
+  $('cashGate').addEventListener('submit',e=>{if(e.target.id!=='cashOpenForm')return;e.preventDefault();const amount=Number($('cashOpeningAmount').value);if(!Number.isFinite(amount)||amount<0){toast('Masukkan modal kas awal yang benar.');return}const now=new Date();db.cashSession={id:'cash_'+now.getTime(),openedAt:now.toISOString(),openingAmount:Math.round(amount)};save();renderAll();toast('Kas berhasil dibuka. Selamat berjualan!')});
+  $('cashOpenSummary').addEventListener('click',e=>{if(e.target.closest('#cashOutBtn')){ $('cashOutAmount').value='';$('cashOutNote').value='';showModal('cashOutModal')}if(e.target.closest('#cashCloseBtn'))openCashClose()});
+  $('cashOutForm').addEventListener('submit',e=>{e.preventDefault();if(!db.cashSession)return;const amount=Math.round(Number($('cashOutAmount').value));const note=$('cashOutNote').value.trim();if(!Number.isFinite(amount)||amount<=0||!note){toast('Isi jumlah dan keperluan uang keluar.');return}const t=shiftTotals();if(amount>t.expected){toast('Uang keluar melebihi saldo kas yang tersedia.');return}db.cashMovements.push({id:'out_'+Date.now(),cashSessionId:db.cashSession.id,type:'out',amount,note,createdAt:new Date().toISOString()});save();hideModal('cashOutModal');renderAll();toast('Uang keluar berhasil dicatat.')});
+  $('cashCloseForm').addEventListener('submit',e=>{e.preventDefault();if(!db.cashSession)return;const counted=Math.round(Number($('cashCounted').value));if(!Number.isFinite(counted)||counted<0){toast('Masukkan jumlah uang fisik yang benar.');return}const totals=shiftTotals(),closedAt=new Date().toISOString();const report={...db.cashSession,closedAt,closingAmount:counted,expectedAmount:totals.expected,difference:counted-totals.expected,cashSales:totals.cashSales,nonCashSales:totals.nonCash,cashOut:totals.cashOut,transactionCount:totals.txs.length};db.cashSessions.push(report);db.cashSession=null;cart={};save();hideModal('cashCloseModal');renderAll();toast('Kas berhasil ditutup. Selisih: '+money(report.difference))});
   document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-btn').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+b.dataset.page));window.scrollTo({top:0,behavior:'smooth'})}));
   $('categoryRow').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;renderMenu()});
   $('menuGrid').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)add(b.dataset.add)});
@@ -514,7 +548,7 @@
       hideModal('resetPinModal');
       if(!confirm('PERINGATAN: Semua data operasional akan direset.\n\nTransaksi, riwayat stok, bahan baku, resep, dan menu buatan akan dihapus. Menu akan kembali ke menu bawaan. Nama kedai, logo, dan catatan struk tetap dipertahankan.\n\nPastikan backup terbaru sudah disimpan. Lanjutkan?'))return;
       db.products=seedProducts.map(p=>({...p,recipe:[]}));
-      db.transactions=[];db.ingredients=[];db.stockMovements=[];
+      db.transactions=[];db.ingredients=[];db.stockMovements=[];db.cashSession=null;db.cashSessions=[];db.cashMovements=[];
       cart={};category='Semua';search='';
       save();renderAll();
       toast('Semua data operasional berhasil direset. Pengaturan kedai tetap tersimpan.');
