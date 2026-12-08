@@ -77,13 +77,17 @@
     .inventory-stat span{display:block;color:var(--muted);font-size:11px;font-weight:700}
     .inventory-stat strong{display:block;margin-top:6px;font-size:21px}
     .inventory-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:12px 0}
-    .inventory-table{width:100%;border-collapse:collapse;font-size:12px}
-    .inventory-table th,.inventory-table td{padding:12px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-    .inventory-table th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
-    .inventory-table tr:last-child td{border-bottom:0}
-    .stock-status{display:inline-flex;padding:5px 8px;border-radius:99px;background:#e8f2e8;color:#1d6638;font-size:10px;font-weight:800;white-space:nowrap}
+    .stock-status{display:inline-flex;padding:5px 9px;border-radius:99px;background:#e8f2e8;color:#1d6638;font-size:10px;font-weight:800;white-space:nowrap}
     .stock-status.low{background:#fff4dc;color:#906215}.stock-status.out{background:#fff0ee;color:#a33b32}
-    .stock-card{padding:0 14px;overflow:auto}
+    .stock-card{padding:12px;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+    .ingredient-card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;min-width:0}
+    .ingredient-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .ingredient-card-name{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+    .ingredient-card-stock{font-size:25px;font-weight:850;letter-spacing:-.6px;color:var(--green);margin:12px 0 2px;line-height:1.15}
+    .ingredient-card-unit{font-size:11px;color:var(--muted)}
+    .ingredient-card-min{font-size:11px;color:var(--muted);margin-top:12px}
+    .ingredient-card-actions{display:flex;gap:7px;margin-top:13px}
+    .ingredient-card-actions .small-btn{flex:1;padding:9px 8px;font-size:11px}
     .stock-empty{padding:24px 12px;text-align:center;color:var(--muted);font-size:12px}
     .movement-row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px}
     .movement-row:last-child{border:0}.movement-title{font-weight:750}.movement-meta{color:var(--muted);margin-top:3px}.movement-qty{font-weight:850;white-space:nowrap}.movement-qty.plus{color:#1b753c}.movement-qty.minus{color:#a33b32}
@@ -94,7 +98,7 @@
     .nav-inner{grid-template-columns:repeat(5,1fr)}
     .stock-banner{margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid #f0dfb7;background:#fff8e8;color:#795b20;font-size:11px;line-height:1.5}
     .stock-banner strong{display:block;margin-bottom:3px}
-    @media(max-width:520px){.inventory-summary{gap:7px}.inventory-stat{padding:11px}.inventory-stat strong{font-size:18px}.inventory-table{min-width:580px}.recipe-line{grid-template-columns:minmax(0,1fr) 82px 34px}.nav-btn{font-size:9px}}
+    @media(max-width:520px){.inventory-summary{gap:7px}.inventory-stat{padding:11px}.inventory-stat strong{font-size:18px}.stock-card{grid-template-columns:1fr}.recipe-line{grid-template-columns:minmax(0,1fr) 82px 34px}.nav-btn{font-size:9px}}
 
   </style>
 </head>
@@ -130,7 +134,7 @@
     </section>
 
     <section class="page" id="page-history">
-      <div class="page-head"><div><p class="eyebrow">Catatan penjualan</p><h2>Riwayat transaksi</h2><p class="sub">Lihat transaksi yang sudah diselesaikan.</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="pill" id="historyCount">0 transaksi</span><button class="btn btn-danger" id="clearAllHistoryBtn" type="button">Hapus semua riwayat</button></div></div>
+      <div class="page-head"><div><p class="eyebrow">Catatan penjualan</p><h2>Riwayat transaksi</h2><p class="sub">Lihat transaksi yang sudah diselesaikan.</p></div><span class="pill" id="historyCount">0 transaksi</span></div>
       <div class="panel list-panel" id="historyList"></div>
     </section>
 
@@ -150,7 +154,7 @@
       </div>
       <div class="inventory-toolbar"><div><h3 style="font-size:14px;margin:0">Daftar bahan baku</h3><p class="sub" style="margin:4px 0 0">Stok tersimpan di perangkat ini.</p></div><button class="btn btn-secondary" id="manageRecipesBtn">Atur resep menu</button></div>
       <div class="panel stock-card" id="ingredientList"></div>
-      <div class="panel form-panel" style="margin-top:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px"><h3 style="font-size:14px;margin:0">Riwayat pergerakan stok</h3><button class="btn btn-danger" id="clearStockHistoryBtn" type="button">Hapus semua riwayat</button></div><div id="stockMovements"></div></div>
+      <div class="panel form-panel" style="margin-top:14px"><h3 style="font-size:14px;margin:0 0 8px">Riwayat pergerakan stok</h3><div id="stockMovements"></div></div>
       <div class="notice" id="recipeStatusNotice">Resep menu yang belum diatur akan ditampilkan di sini.</div>
     </section>
 
@@ -231,15 +235,6 @@
   <div class="notice">Pengaturan ini hanya berlaku di perangkat/browser ini.</div>
   <button class="btn btn-primary" id="saveSettings">Simpan pengaturan</button>
 </div></div>
-<div class="modal-backdrop" id="historyPinModal"><div class="modal">
-  <div class="modal-head"><h3 id="historyPinTitle">Keamanan riwayat</h3><button class="close" data-close="historyPinModal">×</button></div>
-  <p class="sub" id="historyPinDescription" style="margin:0 0 14px">Masukkan PIN untuk melanjutkan.</p>
-  <form id="historyPinForm">
-    <div class="field" id="historyPinField"><label id="historyPinLabel">PIN</label><input id="historyPinInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{4,6}" required placeholder="4–6 angka"></div>
-    <div class="field" id="historyPinConfirmField" style="margin-top:12px;display:none"><label>Ulangi PIN baru</label><input id="historyPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{4,6}" placeholder="Ulangi PIN"></div>
-    <div class="form-actions"><button class="btn btn-primary" id="historyPinSubmit" type="submit">Lanjutkan</button><button class="btn btn-ghost" type="button" data-close="historyPinModal">Batal</button></div>
-  </form>
-</div></div>
 <div class="toast" id="toast"></div>
 <script>
 (()=>{
@@ -287,7 +282,7 @@
   function renderStock(){
     const ingredients=db.ingredients||[],low=ingredients.filter(i=>ingredientStatus(i)==='low').length,out=ingredients.filter(i=>ingredientStatus(i)==='out').length;
     $('ingredientCount').textContent=ingredients.length;$('lowStockCount').textContent=low;$('outStockCount').textContent=out;
-    $('ingredientList').innerHTML=ingredients.length?`<table class="inventory-table"><thead><tr><th>Bahan</th><th>Stok tersedia</th><th>Batas minimum</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${ingredients.map(i=>{const st=ingredientStatus(i);return `<tr><td><b>${esc(i.name)}</b><div class="movement-meta">Satuan: ${esc(i.unit)}</div></td><td><b>${formatQty(i.stock)} ${esc(i.unit)}</b></td><td>${formatQty(i.minStock)} ${esc(i.unit)}</td><td><span class="stock-status ${st==='ok'?'':st}">${st==='out'?'Habis':st==='low'?'Menipis':'Aman'}</span></td><td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="small-btn" data-stock-add="${i.id}">Tambah stok</button><button class="small-btn" data-ingredient-edit="${i.id}">Edit</button></div></td></tr>`}).join('')}</tbody></table>`:'<div class="stock-empty">Belum ada bahan baku. Tekan “Tambah bahan” untuk memasukkan bahan pertama.</div>';
+    $('ingredientList').innerHTML=ingredients.length?ingredients.map(i=>{const st=ingredientStatus(i);return `<article class="ingredient-card"><div class="ingredient-card-head"><div class="ingredient-card-name">${esc(i.name)}</div><span class="stock-status ${st==='ok'?'':st}">${st==='out'?'Habis':st==='low'?'Menipis':'Aman'}</span></div><div class="ingredient-card-stock">${formatQty(i.stock)} <span class="ingredient-card-unit">${esc(i.unit)}</span></div><div class="ingredient-card-min">Batas minimum: <b>${formatQty(i.minStock)} ${esc(i.unit)}</b></div><div class="ingredient-card-actions"><button class="small-btn" data-stock-add="${i.id}">＋ Tambah stok</button><button class="small-btn" data-ingredient-edit="${i.id}">Edit</button></div></article>`}).join(''):'<div class="stock-empty">Belum ada bahan baku. Tekan “Tambah bahan” untuk memasukkan bahan pertama.</div>';
     const moves=[...(db.stockMovements||[])].slice(-30).reverse();
     $('stockMovements').innerHTML=moves.length?moves.map(m=>{const plus=Number(m.change)>=0;return `<div class="movement-row"><div><div class="movement-title">${esc(m.materialName||'Bahan')}</div><div class="movement-meta">${esc(m.label||m.type||'Pergerakan stok')} • ${dateText(m.createdAt)} ${timeText(m.createdAt)}${m.note?' • '+esc(m.note):''}</div></div><div class="movement-qty ${plus?'plus':'minus'}">${plus?'+':'−'}${formatQty(Math.abs(Number(m.change)||0))} ${esc(m.unit||'')}</div></div>`}).join(''):'<div class="stock-empty">Belum ada pergerakan stok.</div>';
     const missing=db.products.filter(p=>p.active&&(!Array.isArray(p.recipe)||!p.recipe.length));
@@ -456,48 +451,6 @@
   }
 
 
-  // PIN proteksi penghapusan riwayat; hanya menyimpan hash, bukan PIN asli.
-  const HISTORY_PIN_KEY='kpm_history_pin_hash_v1';
-  let pinMode='verify';
-  async function hashHistoryPin(pin){
-    const bytes=new TextEncoder().encode('KPM-HISTORY-PIN-v1:'+pin);
-    const digest=await crypto.subtle.digest('SHA-256',bytes);
-    return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
-  }
-  function openHistoryPin(){
-    const hasPin=!!localStorage.getItem(HISTORY_PIN_KEY);
-    pinMode=hasPin?'verify':'setup';
-    $('historyPinTitle').textContent=hasPin?'Masukkan PIN':'Buat PIN penghapusan';
-    $('historyPinDescription').textContent=hasPin?'Masukkan PIN 4–6 angka untuk menghapus riwayat transaksi dan riwayat pergerakan stok.':'Buat PIN 4–6 angka. PIN ini akan diminta setiap kali semua riwayat akan dihapus.';
-    $('historyPinLabel').textContent=hasPin?'PIN saat ini':'Buat PIN baru';
-    $('historyPinInput').value='';$('historyPinConfirm').value='';
-    $('historyPinConfirmField').style.display=hasPin?'none':'flex';
-    $('historyPinSubmit').textContent=hasPin?'Verifikasi PIN':'Simpan PIN';
-    showModal('historyPinModal');
-    setTimeout(()=>$('historyPinInput').focus(),100);
-  }
-  async function handleHistoryPin(e){
-    e.preventDefault();
-    const pin=$('historyPinInput').value;
-    if(!/^\d{4,6}$/.test(pin)){toast('PIN harus terdiri dari 4–6 angka.');return}
-    try{
-      if(pinMode==='setup'){
-        if(pin!==$('historyPinConfirm').value){toast('Konfirmasi PIN tidak sama.');return}
-        localStorage.setItem(HISTORY_PIN_KEY,await hashHistoryPin(pin));
-        hideModal('historyPinModal');
-        toast('PIN berhasil dibuat. Tekan Hapus semua riwayat sekali lagi untuk menghapus data.');
-        return;
-      }
-      const saved=localStorage.getItem(HISTORY_PIN_KEY);
-      if(!saved||await hashHistoryPin(pin)!==saved){toast('PIN salah. Riwayat tidak dihapus.');$('historyPinInput').value='';$('historyPinInput').focus();return}
-      hideModal('historyPinModal');
-      if(!confirm('Yakin ingin menghapus SEMUA riwayat transaksi dan pergerakan stok?\n\nData menu, resep, dan jumlah stok bahan TIDAK akan dihapus. Laporan penjualan akan kembali nol. Tindakan ini tidak dapat dibatalkan.'))return;
-      const txCount=db.transactions.length,moveCount=db.stockMovements.length;
-      db.transactions=[];db.stockMovements=[];
-      save();renderAll();
-      toast(`Riwayat dihapus: ${txCount} transaksi dan ${moveCount} pergerakan stok.`);
-    }catch(err){toast('Tidak dapat memverifikasi PIN pada perangkat ini. Coba lagi.')}
-  }
   document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-btn').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+b.dataset.page));window.scrollTo({top:0,behavior:'smooth'})}));
   $('categoryRow').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;renderMenu()});
   $('menuGrid').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)add(b.dataset.add)});
@@ -509,9 +462,53 @@
   $('addProductBtn').addEventListener('click',()=>openProduct());$('productForm').addEventListener('submit',e=>{e.preventDefault();const id=$('productId').value||'p_'+Date.now(),p={id,name:$('productName').value.trim(),price:Math.max(0,Number($('productPrice').value)),category:$('productCategory').value,emoji:$('productEmoji').value.trim()||'☕',active:$('productActive').value==='true'};if(!p.name){toast('Nama menu wajib diisi.');return}const idx=db.products.findIndex(x=>x.id===id);if(idx>=0){p.recipe=Array.isArray(db.products[idx].recipe)?db.products[idx].recipe:[];db.products[idx]=p}else{p.recipe=[];db.products.push(p)}save();hideModal('productModal');renderAll();toast('Menu berhasil disimpan.')});
   $('adminMenuList').addEventListener('click',e=>{const edit=e.target.closest('[data-edit]'),tog=e.target.closest('[data-toggle]'),recipe=e.target.closest('[data-recipe]');if(edit)openProduct(edit.dataset.edit);if(recipe)openRecipe(recipe.dataset.recipe);if(tog){const p=db.products.find(x=>x.id===tog.dataset.toggle);if(p){p.active=!p.active;save();renderAll();toast(p.active?'Menu diaktifkan.':'Menu dinonaktifkan.')}}});
   $('addIngredientBtn').addEventListener('click',()=>openIngredient());$('ingredientForm').addEventListener('submit',saveIngredient);$('addStockForm').addEventListener('submit',saveStock);$('addRecipeLineBtn').addEventListener('click',()=>addRecipeLine());$('recipeForm').addEventListener('submit',saveRecipe);$('recipeProduct').addEventListener('change',loadRecipeLines);$('manageRecipesBtn').addEventListener('click',()=>openRecipe());$('ingredientList').addEventListener('click',e=>{const add=e.target.closest('[data-stock-add]'),edit=e.target.closest('[data-ingredient-edit]');if(add)openAddStock(add.dataset.stockAdd);if(edit)openIngredient(edit.dataset.ingredientEdit)});
-  $('clearAllHistoryBtn').addEventListener('click',openHistoryPin);$('clearStockHistoryBtn').addEventListener('click',openHistoryPin);$('historyPinForm').addEventListener('submit',handleHistoryPin);
   $('historyList').addEventListener('click',e=>{const b=e.target.closest('[data-receipt]');if(b){const t=db.transactions.find(x=>x.id===b.dataset.receipt);if(t)showReceipt(t)}});
   $('exportBtn').addEventListener('click',exportData);$('restoreBtn').addEventListener('click',()=>$('restoreFile').click());$('restoreFile').addEventListener('change',e=>{const file=e.target.files?.[0];if(file)restoreData(file);e.target.value=''});$('settingsBtn').addEventListener('click',()=>{$('storeNameInput').value=db.storeName;$('receiptNote').value=db.receiptNote;showModal('settingsModal')});$('saveSettings').addEventListener('click',()=>{db.storeName=$('storeNameInput').value.trim()||'Kedai Pesona Muda';db.receiptNote=$('receiptNote').value.trim();save();hideModal('settingsModal');renderAll();toast('Pengaturan disimpan.')});
+  // PIN reset data: hash disimpan lokal; PIN asli tidak disimpan.
+  const RESET_PIN_KEY='kpm_reset_pin_hash_v1';
+  let resetPinMode='verify';
+  async function hashResetPin(pin){
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('KPM-RESET-DATA-v1:'+pin));
+    return Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join('');
+  }
+  function openResetData(){
+    const hasPin=!!localStorage.getItem(RESET_PIN_KEY);
+    resetPinMode=hasPin?'verify':'setup';
+    $('resetPinTitle').textContent=hasPin?'Masukkan PIN reset':'Buat PIN reset';
+    $('resetPinDescription').textContent=hasPin?'Masukkan PIN 4–6 angka untuk melanjutkan reset semua data.':'Buat PIN 4–6 angka. PIN ini akan diminta setiap kali reset semua data dilakukan.';
+    $('resetPinLabel').textContent=hasPin?'PIN saat ini':'Buat PIN baru';
+    $('resetPinInput').value='';$('resetPinConfirm').value='';
+    $('resetPinConfirmWrap').style.display=hasPin?'none':'block';
+    $('resetPinSubmit').textContent=hasPin?'Verifikasi PIN':'Simpan PIN';
+    hideModal('settingsModal');showModal('resetPinModal');
+    setTimeout(()=>$('resetPinInput').focus(),120);
+  }
+  async function submitResetPin(e){
+    e.preventDefault();
+    const pin=$('resetPinInput').value;
+    if(!/^\d{4,6}$/.test(pin)){toast('PIN harus terdiri dari 4–6 angka.');return}
+    try{
+      if(resetPinMode==='setup'){
+        if(pin!==$('resetPinConfirm').value){toast('Konfirmasi PIN tidak sama.');return}
+        localStorage.setItem(RESET_PIN_KEY,await hashResetPin(pin));
+        hideModal('resetPinModal');
+        toast('PIN reset berhasil dibuat. Buka Pengaturan lalu tekan Reset semua data lagi.');
+        return;
+      }
+      const saved=localStorage.getItem(RESET_PIN_KEY);
+      if(!saved||await hashResetPin(pin)!==saved){toast('PIN salah. Data tetap aman.');$('resetPinInput').value='';$('resetPinInput').focus();return}
+      hideModal('resetPinModal');
+      if(!confirm('PERINGATAN: Semua data operasional akan direset.\n\nTransaksi, riwayat stok, bahan baku, resep, dan menu buatan akan dihapus. Menu akan kembali ke menu bawaan. Nama kedai, logo, dan catatan struk tetap dipertahankan.\n\nPastikan backup terbaru sudah disimpan. Lanjutkan?'))return;
+      db.products=seedProducts.map(p=>({...p,recipe:[]}));
+      db.transactions=[];db.ingredients=[];db.stockMovements=[];
+      cart={};category='Semua';search='';
+      save();renderAll();
+      toast('Semua data operasional berhasil direset. Pengaturan kedai tetap tersimpan.');
+      showModal('settingsModal');
+    }catch(err){toast('Reset gagal diproses. Data tidak diubah.')}
+  }
+
+  $('openResetDataBtn').addEventListener('click',openResetData);$('resetPinForm').addEventListener('submit',submitResetPin);
   renderAll();
   if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
