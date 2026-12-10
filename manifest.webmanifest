@@ -1,7 +1,7 @@
 {
   "name": "Kasir Kedai Pesona Muda",
   "short_name": "Pesona Muda",
-  "description": "Aplikasi kasir Kedai Pesona Muda v4.11.1 dengan akun pemilik dan karyawan",
+  "description": "Aplikasi kasir Kedai Pesona Muda v4.11.2 dengan akun pemilik dan karyawan",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
