@@ -280,7 +280,7 @@
 </div></div>
 
 <div class="modal-backdrop" id="authModal" style="z-index:1000"><div class="modal">
- <div class="modal-head"><h3 id="authTitle">Akun Kedai Pesona Muda</h3></div>
+ <div class="modal-head"><h3 id="authTitle">Akun Kedai Pesona Muda</h3><button class="close" type="button" id="authClose" aria-label="Tutup login" style="display:none">×</button></div>
  <p class="sub" id="authDescription">Masuk menggunakan PIN pribadi.</p>
  <form id="authForm"><div id="authSetupFields" style="display:none">
   <div class="field"><label>PIN Pemilik (4–6 angka)</label><input id="ownerPinNew" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}"></div>
@@ -335,7 +335,7 @@
   const saveUsers=()=>localStorage.setItem(USER_KEY,JSON.stringify(users));
   const isOwner=()=>activeUser?.role==='owner';
   function requireOwner(msg='Fitur ini hanya bisa digunakan pemilik.'){if(!isOwner()){toast(msg);return false}return true}
-  function openAuth(setup=false){authMode=setup?'setup':'login';$('authTitle').textContent=setup?'Buat akun awal':'Login Kedai Pesona Muda';$('authDescription').textContent=setup?'Buat PIN pemilik dan PIN karyawan. Simpan PIN dengan aman.':'Masukkan PIN pribadi untuk melanjutkan.';$('authSetupFields').style.display=setup?'block':'none';$('authLoginFields').style.display=setup?'none':'block';$('authSubmit').textContent=setup?'Simpan akun':'Masuk';$('authLogout').style.display=activeUser?'inline-flex':'none';$('authPin').value='';showModal('authModal')}
+  function openAuth(setup=false){authMode=setup?'setup':'login';$('authTitle').textContent=setup?'Buat akun awal':'Login Kedai Pesona Muda';$('authDescription').textContent=setup?'Buat PIN pemilik dan PIN karyawan. Simpan PIN dengan aman.':'Masukkan PIN pribadi untuk melanjutkan.';$('authSetupFields').style.display=setup?'block':'none';$('authLoginFields').style.display=setup?'none':'block';$('authSubmit').textContent=setup?'Simpan akun':'Masuk';$('authLogout').style.display=activeUser?'inline-flex':'none';$('authClose').style.display=activeUser?'inline-flex':'none';$('authPin').value='';showModal('authModal')}
   function setUser(user){activeUser=user;document.body.dataset.role=user.role;$('userBtn').textContent=user.role==='owner'?'👑':'👤';$('userBtn').title=user.name+' • Keluar akun';applyAccess();renderAll()}
   function applyAccess(){const owner=isOwner();document.querySelectorAll('.nav-btn').forEach(b=>{const page=b.dataset.page;b.style.display=(!owner&&['menu','stock'].includes(page))?'none':''});if(!owner){document.querySelectorAll('[data-page="cashier"]').forEach(b=>b.style.display='');document.body.classList.add('employee-mode')}else{document.body.classList.remove('employee-mode')} $('settingsBtn').style.display=owner?'':'none';}
   function logActivity(type,details=''){db.activityLog=Array.isArray(db.activityLog)?db.activityLog:[];db.activityLog.push({id:'act_'+Date.now()+'_'+Math.random().toString(16).slice(2,5),type,details,userId:activeUser?.id||'',userName:activeUser?.name||'Tidak diketahui',role:activeUser?.role||'',createdAt:new Date().toISOString()});if(db.activityLog.length>1000)db.activityLog=db.activityLog.slice(-1000)}
@@ -600,6 +600,7 @@
 
   $('userBtn').addEventListener('click',()=>openAuth(false));
   $('authLogout').addEventListener('click',()=>{activeUser=null;hideModal('authModal');cart={};openAuth(false)});
+  $('authClose').addEventListener('click',()=>{if(activeUser){hideModal('authModal')}else{toast('Masukkan PIN untuk melanjutkan.')}});
   $('authForm').addEventListener('submit',async e=>{e.preventDefault();try{if(authMode==='setup'){const op=$('ownerPinNew').value,oc=$('ownerPinConfirm').value,ep=$('employeePinNew').value,ec=$('employeePinConfirm').value,en=$('employeeNameNew').value.trim()||'Karyawan 1';if(!/^\d{4,6}$/.test(op)||!/^\d{4,6}$/.test(ep)){toast('PIN harus 4–6 angka.');return}if(op!==oc||ep!==ec){toast('Konfirmasi PIN tidak sama.');return}if(op===ep){toast('PIN pemilik dan karyawan harus berbeda.');return}users={owner:{id:'owner',name:'Pemilik',role:'owner',pinHash:await hashPin(op)},employees:[{id:'employee_1',name:en,role:'employee',pinHash:await hashPin(ep),active:true}]};saveUsers();setUser(users.owner);hideModal('authModal');logActivity('Setup akun','Akun pemilik dan karyawan dibuat');save();toast('Akun berhasil dibuat.')}else{const pin=$('authPin').value;if(!/^\d{4,6}$/.test(pin)){toast('Masukkan PIN 4–6 angka.');return}let found=null;for(const u of [users?.owner,...(users?.employees||[]).filter(x=>x.active!==false)])if(u&&await hashPin(pin)===u.pinHash)found=u;if(!found){toast('PIN salah.');$('authPin').value='';return}setUser(found);hideModal('authModal');logActivity('Login','Masuk aplikasi');save();toast('Selamat datang, '+found.name+'.')}}catch(err){toast('Gagal memproses akun.')}});
   $('approvalForm').addEventListener('submit',async e=>{e.preventDefault();const pin=$('approvalPin').value;const owner=users?.owner;if(!owner||await hashPin(pin)!==owner.pinHash){toast('PIN pemilik salah. Uang keluar belum dicatat.');$('approvalPin').value='';return}saveApprovedCashOut()});
   $('pinChangeBtn')?.addEventListener('click',()=>{});
