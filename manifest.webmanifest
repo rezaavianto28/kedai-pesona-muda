@@ -1,22 +1,21 @@
 {
-  "name": "Kasir Kedai Pesona Muda",
-  "short_name": "Pesona Muda",
-  "description": "Aplikasi kasir Kedai Pesona Muda v4.12.0 dengan akun pemilik dan karyawan",
-  "start_url": "./index.html",
+  "name": "Pesona Mart",
+  "short_name": "Pesona Mart",
+  "description": "Aplikasi kasir Pesona Mart.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f6f1",
-  "theme_color": "#063b1d",
-  "orientation": "any",
+  "background_color": "#F5F8FF",
+  "theme_color": "#073B9A",
   "icons": [
     {
-      "src": "icon-pesona-192-v481.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-pesona-512-v481.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
